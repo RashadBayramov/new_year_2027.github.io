@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yeni İl 2027</title>
+<meta name="claude:search" content="ASCII-art New Year animation: the sun sets on 2026 and rises on 2027 over the sea, with two silhouettes watching. A live countdown to the next New Year sits on top; a button previews the midnight change.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#05040a;display:flex;align-items:center;justify-content:center}
+canvas{max-width:100%;max-height:100%;aspect-ratio:9/15}
+button{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));right:10px;background:#0008;color:#fff;border:1px solid #fff6;border-radius:20px;padding:8px 14px;font:13px system-ui}
+</style>
+</head>
+<body>
+<canvas id="c" width="720" height="1200" aria-label="2026-dan 2027-yə gün doğumu animasiyası. Yeni ilə geri sayım."></canvas>
+<button id="demo">Keçidi sına</button>
+<script>
+let remain = 0, clock = 0, shown = new Date().getFullYear();
+const MESSAGE = 'yeni iliniz mübarək';   // təbrik mətnini burada dəyişin
+const W = 360, H = 600, HZ = 370, DUR = 11, CW = 5, CH = 7;
+const main = document.getElementById('c').getContext('2d');
+main.scale(2, 2);
+const make = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
+const sc = make(W, H), s = sc.getContext('2d');
+const small = make(W / CW, Math.ceil(H / CH)), m = small.getContext('2d', {willReadFrequently: true});
+
+const ease = (t, a, b) => { const x = Math.min(Math.max((t - a) / (b - a), 0), 1); return x * x * (3 - 2 * x); };
+const mix = (a, b, k) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)) + ')';
+const EVE = [[45,15,75],[190,45,90],[245,150,60],[120,30,50]];
+const NIGHT = [[2,2,8],[8,8,30],[70,80,170],[8,8,35]];
+const DAY = [[90,150,215],[235,175,195],[250,200,130],[110,130,180]];
+
+function scene(t) {
+  const set = ease(t, .3, 2.1), rise = ease(t, 2.4, 4.4), back = ease(t, 9.2, 10.8);
+  const day = rise * (1 - back);
+  const pal = i => t < 2.4 ? mix(EVE[i], NIGHT[i], set) : back ? mix(DAY[i], EVE[i], back) : mix(NIGHT[i], DAY[i], rise);
+  const sunY = t < 2.4 ? 300 + 110 * set : 410 - 110 * rise;
+
+  const g = s.createLinearGradient(0, 0, 0, HZ);
+  g.addColorStop(0, pal(0)); g.addColorStop(.6, pal(1)); g.addColorStop(1, pal(2));
+  s.fillStyle = g; s.fillRect(0, 0, W, HZ);
+
+  // buludlar
+  s.fillStyle = `rgba(255,235,230,${.12 + .5 * day})`;
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 97 + clock * 6) % 460) - 50, y = 30 + (i * 53) % 190;
+    s.beginPath(); s.ellipse(x, y, 25 + i % 4 * 9, 9 + i % 3 * 4, 0, 0, 7); s.fill();
+  }
+
+  // günəş
+  s.save(); s.beginPath(); s.rect(0, 0, W, HZ); s.clip();
+  s.fillStyle = '#ffe9bd'; s.beginPath(); s.arc(132, sunY, 36, 0, 7); s.fill();
+  s.restore();
+
+  // dəniz və əks
+  const w = s.createLinearGradient(0, HZ, 0, H);
+  w.addColorStop(0, pal(2)); w.addColorStop(.25, pal(3)); w.addColorStop(1, '#0a0618');
+  s.fillStyle = w; s.fillRect(0, HZ, W, H - HZ);
+  const glow = Math.max(0, (410 - sunY) / 110);
+  for (let i = 0; i < 34; i++) {
+    const y = HZ + 3 + i * 5, len = (18 + 34 * Math.abs(Math.sin(i * 2.3 + clock * 3))) * glow;
+    s.fillStyle = `rgba(255,220,150,${.8 - i / 48})`;
+    s.fillRect(132 - len / 2 + Math.sin(i + clock * 2) * 8, y, len, 2.5);
+    s.fillStyle = 'rgba(255,255,255,.18)';
+    s.fillRect((i * 83 + clock * 12) % 380 - 20, y + 2, 30 + i % 5 * 9, 1.5);
+  }
+  return {day, sunY};
+}
+
+function year(c, t, color) {
+  const y = String(shown).slice(2);
+  c.fillStyle = color; c.font = 'bold 105px system-ui, sans-serif';
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.fillText('2', 55, 340);        // "0" yerində günəş durur
+  c.fillText(y, 245, 340);
+
+  // geri sayım: 2026 ilə eyni şrift, eyni ASCII simvolları
+  const n = Math.ceil(remain / 1000), two = v => String(Math.floor(v)).padStart(2, '0');
+  const days = Math.floor(n / 86400);
+  const time = [n / 3600 % 24, n / 60 % 60, n % 60].map(two).join(':');
+  if (days) { c.font = 'bold 66px system-ui, sans-serif'; c.fillText(days + ' GÜN', W / 2, 76); }
+  c.font = 'bold 84px system-ui, sans-serif';
+  c.fillText(time, W / 2, days ? 165 : 125, W - 16);
+}
+
+function couple(t) {
+  const lean = ease(t, 5, 6.3) * (1 - ease(t, 9, 10.6));
+  main.fillStyle = '#0b0620';
+  main.beginPath(); main.moveTo(0, H); main.lineTo(0, 560);
+  main.quadraticCurveTo(130, 505, W, 570); main.lineTo(W, H); main.fill();
+  const person = (x, hx, hy, r) => {
+    main.beginPath(); main.arc(hx, hy, r, 0, 7); main.fill();
+    main.beginPath(); main.roundRect ? main.roundRect(x - 14, hy + r - 2, 28, 50, [13, 13, 0, 0])
+      : main.rect(x - 14, hy + r - 2, 28, 50);
+    main.fill();
+  };
+  person(118, 118 + 2 * lean, 486, 10);
+  person(146, 145 - 9 * lean, 492 - 2 * lean, 9);
+}
+
+function ascii(t) {
+  year(s, t, '#aaa49c');
+  m.drawImage(sc, 0, 0, small.width, small.height);
+  const d = m.getImageData(0, 0, small.width, small.height).data;
+  main.fillStyle = '#05040a'; main.fillRect(0, 0, W, H);
+  main.font = 'bold 8px monospace'; main.textAlign = 'left'; main.textBaseline = 'top';
+  for (let y = 0; y < small.height; y++) for (let x = 0; x < small.width; x++) {
+    const i = (y * small.width + x) * 4, l = (d[i] + d[i+1] + d[i+2]) / 3;
+    if (l < 14) {
+      if ((x * 37 + y * 91) % 149 === 0 && y < 45) { main.fillStyle = '#ddd'; main.fillText('+', x * CW, y * CH); }
+      continue;
+    }
+    main.fillStyle = `rgb(${d[i]},${d[i+1]},${d[i+2]})`;
+    main.fillText('.:-=+*#%@'[Math.min(8, l / 26 | 0)], x * CW, y * CH);
+  }
+}
+
+function draw(t) {
+  const {sunY} = scene(t);
+  const open = ease(t, 3.2, 4.6) * (1 - ease(t, 9, 10.2));   // dairəvi açılış
+  if (open < 1) { ascii(t); scene(t); }
+  if (open > 0) {
+    main.save(); main.beginPath(); main.arc(132, sunY, open * 560, 0, 7); main.clip();
+    main.drawImage(sc, 0, 0);
+    year(main, t, '#241752');
+    main.fillStyle = 'rgba(255,255,255,.13)'; main.font = '7px monospace'; main.textAlign = 'left';
+    for (let y = 0; y < H; y += 7) main.fillText('01=+:-'.repeat(15), -(y % 30), y);
+    // quşlar
+    main.strokeStyle = '#2a2050'; main.lineWidth = 1.5;
+    for (let i = 0; i < 5; i++) {
+      const x = 420 - (clock * 60) % 500 + i * 22, y = 225 + (i % 3) * 9, f = Math.sin(clock * 9 + i) * 4;
+      main.beginPath(); main.moveTo(x - 7, y - f); main.lineTo(x, y); main.lineTo(x + 7, y - f); main.stroke();
+    }
+    main.restore();
+  }
+  // təbrik hərf-hərf yazılır
+  if (t > 4 && t < 9.4) {
+    main.fillStyle = '#1d1248'; main.font = 'bold 28px monospace';
+    main.textAlign = 'left'; main.textBaseline = 'alphabetic';
+    const full = main.measureText(MESSAGE).width, k = Math.min(1, 320 / full);
+    main.save(); main.translate((W - full * k) / 2, 210); main.scale(k, k);
+    main.fillText(MESSAGE.slice(0, Math.floor((t - 4) / .06)), 0, 0); main.restore();
+  }
+  couple(t);
+}
+
+const button = document.getElementById('demo');
+let offset = 0, seen = performance.now();
+button.onclick = () => {
+  offset = offset ? 0 : new Date(2027, 0, 1) - 6000 - Date.now();   // 6 saniyə qalmış
+  shown = new Date(Date.now() + offset).getFullYear();
+  seen = performance.now();
+  button.textContent = offset ? 'Real vaxta qayıt' : 'Keçidi sına';
+};
+(function loop() {
+  const now = new Date(Date.now() + offset), tick = performance.now();
+  if (now.getFullYear() !== shown) { shown = now.getFullYear(); seen = tick; }
+  const left = new Date(shown + 1, 0, 1) - now;
+  let p = shown > 2026 ? Math.min(8, 2 + (tick - seen) / 1000) : 0;
+  if (left < 2000) p = 2 - left / 1000;   // gecəyarısından əvvəl günəş batır
+  clock = tick / 1000;
+  remain = left;
+  draw(p);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
